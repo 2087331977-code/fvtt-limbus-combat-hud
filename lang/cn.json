@@ -1,0 +1,88 @@
+{
+  "LIMBUS": {
+    "Studio": {
+      "Title": "边狱战斗控制台",
+      "Open": "打开控制台",
+      "Hint": "调整设置并预览战斗效果",
+      "World": "世界设置（仅 GM）",
+      "Client": "客户端设置",
+      "PreviewTurn": "预览回合开始",
+      "PreviewHit": "预览命中",
+      "PreviewEndTurn": "预览结束回合按钮",
+      "Reset": "恢复默认值",
+      "Save": "保存设置"
+    },
+    "Hud": {
+      "EndTurn": "结束回合",
+      "DamageAria": "本回合造成的伤害"
+    },
+    "Key": {
+      "EndTurn": "结束我的回合",
+      "EndTurnHint": "在按键设置中绑定快捷键"
+    },
+    "Choice": {
+      "notHidden": "非隐藏目标",
+      "visionStrict": "严格视野",
+      "always": "始终居中",
+      "nonSelf": "非自身目标",
+      "hostileOnly": "仅敌对目标",
+      "allTurns": "所有回合",
+      "npcTurnsOnly": "仅 NPC 回合",
+      "hidden": "隐藏"
+    },
+    "Setting": {
+      "cameraCenterEnabled": {
+        "Name": "全客户端镜头居中",
+        "Hint": "设置全客户端镜头居中。"
+      },
+      "cameraVisibilityRule": {
+        "Name": "镜头可见性规则",
+        "Hint": "设置镜头可见性规则。"
+      },
+      "cameraDuration": {
+        "Name": "镜头移动时长",
+        "Hint": "设置镜头移动时长。"
+      },
+      "damageTargetFilter": {
+        "Name": "伤害目标筛选",
+        "Hint": "设置伤害目标筛选。"
+      },
+      "gmEndTurnMode": {
+        "Name": "GM 结束回合模式",
+        "Hint": "设置GM 结束回合模式。"
+      },
+      "enabled": {
+        "Name": "启用模块",
+        "Hint": "设置启用模块。"
+      },
+      "bannerEnabled": {
+        "Name": "显示伤害横幅",
+        "Hint": "设置显示伤害横幅。"
+      },
+      "showBannerAtZero": {
+        "Name": "零伤害时显示",
+        "Hint": "设置零伤害时显示。"
+      },
+      "endTurnControlEnabled": {
+        "Name": "显示结束回合按钮",
+        "Hint": "设置显示结束回合按钮。"
+      },
+      "canvasVfxEnabled": {
+        "Name": "画布特效",
+        "Hint": "设置画布特效。"
+      },
+      "vignetteEnabled": {
+        "Name": "边缘闪光",
+        "Hint": "设置边缘闪光。"
+      },
+      "soundEnabled": {
+        "Name": "音效",
+        "Hint": "设置音效。"
+      },
+      "soundVolume": {
+        "Name": "音量",
+        "Hint": "设置音量。"
+      }
+    }
+  }
+}

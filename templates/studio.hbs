@@ -1,0 +1,28 @@
+<div class="limbus-studio">
+  {{#if world.length}}
+  <h2>{{labels.world}}</h2><div class="limbus-studio-grid">
+    {{#each world}}<label class="{{#if checkbox}}check{{/if}}" title="{{hint}}">
+      <span>{{name}}</span>
+      {{#if checkbox}}<input type="checkbox" data-setting="{{key}}" {{#if checked}}checked{{/if}}>
+      {{else if choices}}<select data-setting="{{key}}">{{#each choices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+      {{else}}<input type="number" data-setting="{{key}}" value="{{value}}" min="{{min}}" max="{{max}}" step="{{step}}">{{/if}}
+    </label>{{/each}}
+  </div>{{/if}}
+  <h2>{{labels.client}}</h2><div class="limbus-studio-grid">
+    {{#each client}}<label class="{{#if checkbox}}check{{/if}}" title="{{hint}}">
+      <span>{{name}}</span>
+      {{#if checkbox}}<input type="checkbox" data-setting="{{key}}" {{#if checked}}checked{{/if}}>
+      {{else if choices}}<select data-setting="{{key}}">{{#each choices}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+      {{else}}<input type="number" data-setting="{{key}}" value="{{value}}" min="{{min}}" max="{{max}}" step="{{step}}">{{/if}}
+    </label>{{/each}}
+  </div>
+  <div class="limbus-studio-actions">
+    <button type="button" data-action="save">{{labels.save}}</button>
+    <button type="button" data-action="preview-turn">{{labels.previewTurn}}</button>
+    <button type="button" data-preview-hit="14">{{labels.previewHit}} +14</button>
+    <button type="button" data-preview-hit="42">{{labels.previewHit}} +42</button>
+    <button type="button" data-preview-hit="118">{{labels.previewHit}} +118</button>
+    <button type="button" data-action="preview-end">{{labels.previewEndTurn}}</button>
+    <button type="button" data-action="reset">{{labels.reset}}</button>
+  </div>
+</div>

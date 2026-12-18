@@ -1,0 +1,88 @@
+{
+  "LIMBUS": {
+    "Studio": {
+      "Title": "Limbus Combat Studio",
+      "Open": "Open Studio",
+      "Hint": "Adjust settings and preview effects",
+      "World": "World settings (GM)",
+      "Client": "Client settings",
+      "PreviewTurn": "Preview turn start",
+      "PreviewHit": "Preview hit",
+      "PreviewEndTurn": "Preview end-turn button",
+      "Reset": "Reset defaults",
+      "Save": "Save settings"
+    },
+    "Hud": {
+      "EndTurn": "END TURN",
+      "DamageAria": "Damage dealt this turn"
+    },
+    "Key": {
+      "EndTurn": "End my turn",
+      "EndTurnHint": "Bind a shortcut in keybindings"
+    },
+    "Choice": {
+      "notHidden": "Not hidden",
+      "visionStrict": "Strict vision",
+      "always": "Always",
+      "nonSelf": "Non-self targets",
+      "hostileOnly": "Hostile targets",
+      "allTurns": "All turns",
+      "npcTurnsOnly": "NPC turns only",
+      "hidden": "Hidden"
+    },
+    "Setting": {
+      "cameraCenterEnabled": {
+        "Name": "Center camera on all clients",
+        "Hint": "Configure center camera on all clients."
+      },
+      "cameraVisibilityRule": {
+        "Name": "Camera visibility rule",
+        "Hint": "Configure camera visibility rule."
+      },
+      "cameraDuration": {
+        "Name": "Camera duration",
+        "Hint": "Configure camera duration."
+      },
+      "damageTargetFilter": {
+        "Name": "Damage target filter",
+        "Hint": "Configure damage target filter."
+      },
+      "gmEndTurnMode": {
+        "Name": "GM end-turn mode",
+        "Hint": "Configure gm end-turn mode."
+      },
+      "enabled": {
+        "Name": "Enable module",
+        "Hint": "Configure enable module."
+      },
+      "bannerEnabled": {
+        "Name": "Show damage banner",
+        "Hint": "Configure show damage banner."
+      },
+      "showBannerAtZero": {
+        "Name": "Show banner at zero",
+        "Hint": "Configure show banner at zero."
+      },
+      "endTurnControlEnabled": {
+        "Name": "Show end-turn button",
+        "Hint": "Configure show end-turn button."
+      },
+      "canvasVfxEnabled": {
+        "Name": "Canvas effects",
+        "Hint": "Configure canvas effects."
+      },
+      "vignetteEnabled": {
+        "Name": "Edge vignette",
+        "Hint": "Configure edge vignette."
+      },
+      "soundEnabled": {
+        "Name": "Sound effects",
+        "Hint": "Configure sound effects."
+      },
+      "soundVolume": {
+        "Name": "Sound volume",
+        "Hint": "Configure sound volume."
+      }
+    }
+  }
+}

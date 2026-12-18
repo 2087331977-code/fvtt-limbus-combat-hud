@@ -1,0 +1,32 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.codex-tasks/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tests/validate_module.py
+      - run: python tools/package_release.py --verify
+      - id: version
+        run: echo "version=$(python -c 'import json; print(json.load(open("module.json", encoding="utf-8"))["version"])')" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: main
+          files: |
+            dist/module.zip
+            dist/module.json
+          fail_on_unmatched_files: true
