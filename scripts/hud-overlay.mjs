@@ -1,4 +1,4 @@
-import { MODULE_ID, getTurnKey, tierFor, reducedMotion } from "./constants.mjs";
+import { MODULE_ID, getTurnKey, isCombatActiveOnScene, tierFor, reducedMotion } from "./constants.mjs";
 const ASSET = "modules/" + MODULE_ID + "/assets/svg/";
 function image(name, className) {
   const element = document.createElement("img");
@@ -133,14 +133,14 @@ export class LimbusCombatHUD {
       return slot;
     }));
   }
-  setTotal(total, impact = true) {
+  setTotal(total, impact = true, combat = game.combat) {
     window.cancelAnimationFrame(this.countRaf);
     this.countRaf = null;
     const numeric = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(Number(total) || 0)));
     const before = this.total;
     this.total = numeric;
     this.banner.dataset.tier = String(tierFor(numeric));
-    this.refresh();
+    this.refresh(combat);
     if (!impact || numeric <= before || reducedMotion() || this.banner.hidden) {
       this.banner.classList.remove("is-impact");
       this.sparks.replaceChildren();
@@ -162,9 +162,24 @@ export class LimbusCombatHUD {
     const config = this.getConfig();
     const pos = config.bannerPosition === "bottom-left" ? "bottom-left" : "top-left";
     this.banner.dataset.position = pos;
-    const inCombat = Boolean(getTurnKey(combat));
+    const inCombat = isCombatActiveOnScene(combat);
     this.banner.hidden = !config.enabled || !config.bannerEnabled || (!inCombat && !this.previewBanner) ||
       (this.total === 0 && !config.showBannerAtZero);
+    if (this.banner.hidden) {
+      if (this.countRaf !== null) {
+        window.cancelAnimationFrame(this.countRaf);
+        this.countRaf = null;
+        this.renderDigits(this.total);
+      }
+      for (const name of ["is-entering", "is-impact"]) {
+        this.banner.classList.remove(name);
+        window.clearTimeout(this.effects.get(name));
+        this.effects.delete(name);
+      }
+      window.clearTimeout(this.sparkTimeout);
+      this.sparkTimeout = null;
+      this.sparks.replaceChildren();
+    }
     this.endWrap.hidden = !(this.previewEndTurn || canShowEndTurn(combat, config));
   }
   triggerTurnVignette() {
@@ -172,11 +187,11 @@ export class LimbusCombatHUD {
     this.restartEffect(this.vignette, "is-active", 700);
   }
   setPreviewEndTurn(enabled) { this.previewEndTurn = Boolean(enabled); this.refresh(); }
-  onTurnKeyChanged() {
+  onTurnKeyChanged(combat = game.combat) {
     this.pendingTurnKey = null;
     this.button.dataset.busy = "false";
     window.clearTimeout(this.busyTimeout);
-    this.refresh();
+    this.refresh(combat);
   }
   async clickEndTurn() {
     const turnKey = getTurnKey(game.combat);

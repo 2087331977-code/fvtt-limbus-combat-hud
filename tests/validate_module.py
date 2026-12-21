@@ -150,6 +150,13 @@ def validate_scripts() -> None:
         for pattern in (r"\bFormApplication\b", r"\brenderChatMessage\b",
                         r"\$\s*\(", r"\bnew\s+Dialog\b"):
             check(not re.search(pattern, source), f"{file.name}: forbidden legacy API {pattern}")
+    constants = (ROOT / "scripts/constants.mjs").read_text(encoding="utf-8")
+    studio = (ROOT / "scripts/studio-app.mjs").read_text(encoding="utf-8")
+    main = (ROOT / "scripts/main.mjs").read_text(encoding="utf-8")
+    check("export function isCombatActiveOnScene(" in constants, "Missing combat visibility guard")
+    check(re.search(r"_onClose\(options\)\s*\{[^}]*game\.limbusCombat\?\.resetPreview\(\)", studio),
+          "Studio close must reset preview")
+    check('Hooks.on("deleteCombatant", () => refresh())' in main, "Missing combatant deletion refresh")
     hud = (ROOT / "scripts/hud-overlay.mjs").read_text(encoding="utf-8")
     check('String(numeric).replace(/[^0-9]/g, "")' in hud,
           "Banner must sanitize ASCII digits")
@@ -202,6 +209,26 @@ def node_damage_rules() -> None:
         check(result.returncode == 0, f"{file.name}: {result.stderr.strip()}")
     script = """
 import assert from 'node:assert/strict';
+import {isCombatActiveOnScene, getTurnKey} from './scripts/constants.mjs';
+globalThis.canvas = {scene:{id:'S'}};
+const activeCombat = {id:'C', started:true, active:true, round:1, combatant:{id:'A'}, scene:{id:'S'}};
+assert.equal(isCombatActiveOnScene(activeCombat), true);
+assert.equal(getTurnKey(activeCombat), 'C:1:0:A');
+for (const override of [null, {id:undefined}, {started:false}, {round:0}, {active:false},
+                        {combatant:undefined}, {scene:{id:'other'}}]) {
+  const combat = override && {...activeCombat, ...override};
+  assert.equal(isCombatActiveOnScene(combat), false);
+  assert.equal(getTurnKey(combat), null);
+}
+delete globalThis.canvas;
+globalThis.foundry = {applications:{api:{ApplicationV2:class {}, HandlebarsApplicationMixin:base => base}}};
+const {LimbusStudioApp} = await import('./scripts/studio-app.mjs');
+let resets = 0;
+globalThis.game = {limbusCombat:{resetPreview:() => resets++}};
+new LimbusStudioApp()._onClose({});
+assert.equal(resets, 1);
+delete globalThis.game;
+delete globalThis.foundry;
 import {CLIENT_KEYS, CHOICES, choiceKey} from './scripts/settings.mjs';
 assert(CLIENT_KEYS.includes('bannerPosition'));
 assert.deepEqual(CHOICES.bannerPosition.map(choiceKey), ['LIMBUS.Choice.topLeft','LIMBUS.Choice.bottomLeft']);

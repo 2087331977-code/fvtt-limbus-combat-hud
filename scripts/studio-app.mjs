@@ -55,7 +55,12 @@ export class LimbusStudioApp extends HandlebarsApplicationMixin(ApplicationV2) {
     game.limbusCombat.refresh();
     await this.render({ force: false });
   }
+  _onClose(options) {
+    super._onClose?.(options);
+    game.limbusCombat?.resetPreview();
+  }
   async reset() {
+    game.limbusCombat?.resetPreview();
     for (const key of Object.keys(DEFAULTS)) {
       if (WORLD_KEYS.includes(key) && !game.user?.isGM) continue;
       await game.settings.set(MODULE_ID, key, DEFAULTS[key]);

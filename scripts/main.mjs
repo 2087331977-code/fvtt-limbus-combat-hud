@@ -21,10 +21,18 @@ function updateBanner({ turnKey, total, delta = 0, hitSeq = 0 }) {
   const config = getConfig();
   if (delta > 0 && config.enabled && config.soundEnabled) soundFx.playDamageHit(tierFor(total), config.soundVolume);
 }
+function clearPreviewFlags() {
+  previewTotal = null;
+  if (hud) {
+    hud.previewBanner = false;
+    hud.previewEndTurn = false;
+  }
+}
 async function handleTurnStart(combat, broadcast = false) {
+  clearPreviewFlags();
   const turnKey = getTurnKey(combat);
   if (!turnKey) {
-    lastTurnKey = null; hud.onTurnKeyChanged(); hud.setTotal(0, false);
+    lastTurnKey = null; hud.onTurnKeyChanged(null); hud.setTotal(0, false, null);
     vfx.syncCombat(null, getConfig()); return;
   }
   if (turnKey === lastTurnKey) { refresh(); return; }
@@ -32,8 +40,8 @@ async function handleTurnStart(combat, broadcast = false) {
   tracker.seedHealthCache();
   const state = tracker.syncTurnFromCombat(combat);
   tracker.lastRenderedByTurn.set(turnKey, state.hitSeq);
-  hud.onTurnKeyChanged();
-  hud.setTotal(state.total, false);
+  hud.onTurnKeyChanged(combat);
+  hud.setTotal(state.total, false, combat);
   const config = getConfig();
   if (config.enabled) {
     centerCameraOnCombatant(combat, config);
@@ -100,7 +108,7 @@ function socketMessage(payload) {
   }
 }
 function triggerPreview(kind) {
-  if (!hud) return;
+  if (!hud || !document.getElementById(LimbusStudioApp.DEFAULT_OPTIONS.id)) return;
   const config = getConfig();
   if (kind === "turn") {
     previewTotal = 0; hud.previewBanner = true; hud.setTotal(0, false);
@@ -110,7 +118,7 @@ function triggerPreview(kind) {
   } else if (kind === "end") hud.setPreviewEndTurn(!hud.previewEndTurn);
 }
 function simulateDamage(amount) {
-  if (!hud) return;
+  if (!hud || !document.getElementById(LimbusStudioApp.DEFAULT_OPTIONS.id)) return;
   previewTotal = Math.max(0, previewTotal ?? hud.total) + Math.max(0, Math.floor(Number(amount) || 0));
   hud.previewBanner = true; hud.setTotal(previewTotal, true);
   const config = getConfig();
@@ -118,7 +126,7 @@ function simulateDamage(amount) {
 }
 function resetPreview() {
   if (!hud) return;
-  previewTotal = null; hud.previewBanner = false; hud.setPreviewEndTurn(false);
+  clearPreviewFlags();
   hud.setTotal(tracker?.turnTotals.get(getTurnKey(game.combat))?.total ?? 0, false);
 }
 const api = { triggerPreview, simulateDamage, resetPreview, endMyTurn: () => advanceTurn(getTurnKey(game.combat)),
@@ -139,21 +147,30 @@ Hooks.once("ready", () => {
   if (game.combat?.started) handleTurnStart(game.combat);
   Hooks.on("combatStart", combat => { tracker.seedHealthCache(); handleTurnStart(combat, true); });
   Hooks.on("updateCombat", (combat, changed) => {
-    const turnChanged = "started" in changed || "round" in changed || "turn" in changed || "combatantId" in changed;
+    const turnChanged = "active" in changed || "started" in changed || "round" in changed || "turn" in changed || "combatantId" in changed;
     if (turnChanged) handleTurnStart(combat, true);
     else refresh();
   });
   Hooks.on("combatTurnChange", combat => handleTurnStart(combat, true));
   Hooks.on("deleteCombat", combat => {
-    if (lastTurnKey && !lastTurnKey.startsWith(combat.id + ":")) return;
-    lastTurnKey = null; hud.onTurnKeyChanged(); hud.setTotal(0, false); vfx.syncCombat(null, getConfig());
+    if (lastTurnKey && !lastTurnKey.startsWith(combat.id + ":") && game.combat?.id !== combat.id) return;
+    clearPreviewFlags();
+    const remaining = game.combat?.id === combat.id ? null : game.combat;
+    lastTurnKey = getTurnKey(remaining);
+    hud.onTurnKeyChanged(remaining);
+    hud.setTotal(0, false, remaining);
+    vfx.syncCombat(remaining, getConfig());
   });
+  Hooks.on("deleteCombatant", () => refresh());
+  Hooks.on("createCombatant", () => refresh());
+  Hooks.on("updateCombatant", () => refresh());
   Hooks.on("preUpdateActor", (actor, changes, options) => tracker.recordPreUpdate(actor, changes, options));
   Hooks.on("updateActor", (actor, changed, options) => tracker.handleActorUpdate(actor, changed, options));
   Hooks.on("createToken", tokenDoc => tracker.seedActor(tokenDoc.actor));
   Hooks.on("refreshToken", token => vfx.syncTokenPosition(token));
   Hooks.on("canvasReady", () => {
     tracker.seedHealthCache();
+    hud.refresh(game.combat);
     vfx.attach(); vfx.syncCombat(game.combat, getConfig());
     if (game.combat?.started) centerCameraOnCombatant(game.combat, getConfig());
   });
