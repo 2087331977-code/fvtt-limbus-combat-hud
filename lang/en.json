@@ -21,6 +21,8 @@
       "EndTurnHint": "Bind a shortcut in keybindings"
     },
     "Choice": {
+      "topLeft": "Top left",
+      "bottomLeft": "Bottom left (Limbus style)",
       "notHidden": "Not hidden",
       "visionStrict": "Strict vision",
       "always": "Always",
@@ -54,6 +56,10 @@
       "enabled": {
         "Name": "Enable module",
         "Hint": "Configure enable module."
+      },
+      "bannerPosition": {
+        "Name": "Damage banner position",
+        "Hint": "Place the slanted black-and-gold damage ribbon in the top-left or Limbus-style bottom-left corner."
       },
       "bannerEnabled": {
         "Name": "Show damage banner",

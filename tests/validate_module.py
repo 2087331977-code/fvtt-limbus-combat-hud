@@ -61,6 +61,9 @@ def validate_manifest() -> None:
 def validate_locales() -> None:
     cn = flatten(load_json("lang/cn.json"))
     en = flatten(load_json("lang/en.json"))
+    for key in ("LIMBUS.Setting.bannerPosition.Name", "LIMBUS.Setting.bannerPosition.Hint",
+                "LIMBUS.Choice.topLeft", "LIMBUS.Choice.bottomLeft"):
+        check(all(locale.get(key, "").strip() for locale in (cn, en)), f"Missing position locale: {key}")
     check(set(cn) == set(en), "Locale key parity differs")
     for key, value in {**cn, **en}.items():
         check(key.startswith("LIMBUS."), f"Unexpected locale key: {key}")
@@ -74,12 +77,15 @@ def validate_locales() -> None:
 
 
 def validate_svg() -> None:
-    for name in ("limbus-gear", "limbus-banner-frame", "limbus-slash-burst", "limbus-endturn-crest"):
+    for old in ("limbus-gear", "limbus-banner-frame", "limbus-slash-burst"):
+        check(not (ROOT / "assets/svg" / f"{old}.svg").exists(), f"Obsolete asset: {old}")
+    for name in ("limbus-fluid-ribbon", "limbus-endturn-crest"):
         path = ROOT / "assets" / "svg" / f"{name}.svg"
         try:
             tree = ET.parse(path)
             check(tree.getroot().tag.endswith("svg"), f"{name}: root is not svg")
-            if name in ("limbus-banner-frame", "limbus-slash-burst"):
+            if name == "limbus-fluid-ribbon":
+                check(tree.getroot().get("viewBox") == "0 0 460 220", "Incorrect ribbon viewBox")
                 check(all(node.tag.rsplit("}", 1)[-1] not in ("text", "tspan")
                           for node in tree.iter()), f"{name}: text elements forbidden")
         except (OSError, ET.ParseError) as exc:
@@ -147,8 +153,13 @@ def validate_scripts() -> None:
     hud = (ROOT / "scripts/hud-overlay.mjs").read_text(encoding="utf-8")
     check('String(numeric).replace(/[^0-9]/g, "")' in hud,
           "Banner must sanitize ASCII digits")
-    check("slot.textContent = digit" in hud and "this.banner.append(this.digits" in hud,
+    check("slot.textContent = digit" in hud and "this.digits.replaceChildren" in hud,
           "Banner must render only digit slots")
+    check('<span class="limbus-total-label">TOTAL</span>' in hud, "Missing TOTAL label")
+    settings = (ROOT / "scripts/settings.mjs").read_text(encoding="utf-8")
+    check('bannerPosition: "top-left"' in settings and
+          'bannerPosition: ["top-left", "bottom-left"]' in settings and
+          "this.banner.dataset.position" in hud, "Missing banner position support")
 
 
 def python_damage_rules() -> None:
@@ -191,6 +202,9 @@ def node_damage_rules() -> None:
         check(result.returncode == 0, f"{file.name}: {result.stderr.strip()}")
     script = """
 import assert from 'node:assert/strict';
+import {CLIENT_KEYS, CHOICES, choiceKey} from './scripts/settings.mjs';
+assert(CLIENT_KEYS.includes('bannerPosition'));
+assert.deepEqual(CHOICES.bannerPosition.map(choiceKey), ['LIMBUS.Choice.topLeft','LIMBUS.Choice.bottomLeft']);
 import {extractActorHealth, computeDamageDelta, isSameCombatantTarget, shouldCountDamageEvent, TurnDamageTracker}
   from './scripts/damage-tracker.mjs';
 const p={hp:20,temp:5};

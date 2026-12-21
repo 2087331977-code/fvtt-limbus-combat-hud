@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 220">
+  <defs>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#0c0b09"/><stop offset=".55" stop-color="#050507"/><stop offset="1" stop-color="#040406"/>
+    </linearGradient>
+    <linearGradient id="metal">
+      <stop stop-color="#c88418"/><stop offset=".14" stop-color="#fffbe2"/>
+      <stop offset=".32" stop-color="#f4cf62"/><stop offset=".58" stop-color="#fffbe2"/>
+      <stop offset=".77" stop-color="#ffec96"/><stop offset="1" stop-color="#c88418"/>
+    </linearGradient>
+    <filter id="haze" x="-15%" y="-30%" width="130%" height="160%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <path id="crest" d="M-4 15 Q32 29 56 41 C91 57 109 59 146 77 S204 100 236 115 Q269 130 301 142 C343 156 354 171 390 184 L458 216"/>
+  </defs>
+  <path fill="url(#ink)" d="M0 17 Q32 29 56 41 C91 57 109 59 146 77 S204 100 236 115 Q269 130 301 142 C343 156 354 171 390 184 L458 216 Q417 207 385 204 L403 209 Q348 203 318 213 L339 212 Q314 218 270 220 H0Z"/>
+  <use href="#crest" stroke="#d68f1e" stroke-width="8" opacity=".49" fill="none" filter="url(#haze)"/>
+  <use href="#crest" stroke="#f2c54b" stroke-width="3" opacity=".55" fill="none" filter="url(#haze)"/>
+  <path fill="url(#metal)" d="M0 15 Q30 25 59 41 C78 50 77 44 104 59 Q122 67 146 76 C185 94 198 95 237 114 C263 126 276 126 297 139 C311 146 322 142 353 164 Q370 177 393 184 L460 217 L379 181 Q356 173 337 160 C319 149 318 154 298 143 C270 128 262 131 234 116 Q195 98 145 78 C109 60 108 68 82 55 Q54 39 44 39 L57 43 L0 17Z"/>
+  <use href="#crest" fill="none" stroke="#fffdf0" stroke-width="1.35"/>
+  <path fill="url(#metal)" d="M38 23 Q57 27 74 41 Q51 32 38 23Z M119 58 Q129 58 138 66 Q127 63 119 58Z M268 120 Q280 120 297 132 Q279 126 268 120Z M355 158 Q374 165 401 183 Q365 165 355 158Z"/>
+</svg>

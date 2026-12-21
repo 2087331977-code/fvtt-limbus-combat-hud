@@ -37,6 +37,7 @@ async function handleTurnStart(combat, broadcast = false) {
   const config = getConfig();
   if (config.enabled) {
     centerCameraOnCombatant(combat, config);
+    hud.playTurnEnter();
     hud.triggerTurnVignette();
     if (config.soundEnabled) soundFx.playTurnStart(config.soundVolume);
     vfx.syncCombat(combat, config);
@@ -103,6 +104,7 @@ function triggerPreview(kind) {
   const config = getConfig();
   if (kind === "turn") {
     previewTotal = 0; hud.previewBanner = true; hud.setTotal(0, false);
+    hud.playTurnEnter();
     hud.triggerTurnVignette();
     if (config.soundEnabled) soundFx.playTurnStart(config.soundVolume);
   } else if (kind === "end") hud.setPreviewEndTurn(!hud.previewEndTurn);

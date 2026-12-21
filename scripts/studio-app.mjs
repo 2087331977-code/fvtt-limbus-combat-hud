@@ -1,5 +1,5 @@
 import { MODULE_ID } from "./constants.mjs";
-import { DEFAULTS, WORLD_KEYS, CLIENT_KEYS, getConfig } from "./settings.mjs";
+import { DEFAULTS, WORLD_KEYS, CLIENT_KEYS, CHOICES, choiceKey, getConfig } from "./settings.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 export class LimbusStudioApp extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -14,11 +14,6 @@ export class LimbusStudioApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const config = getConfig(), localize = key => game.i18n.localize(key);
     const field = key => {
       const fallback = DEFAULTS[key], value = config[key];
-      const choices = {
-        cameraVisibilityRule: ["notHidden", "visionStrict", "always"],
-        damageTargetFilter: ["nonSelf", "hostileOnly"],
-        gmEndTurnMode: ["allTurns", "npcTurnsOnly", "hidden"]
-      };
       return { key, name: localize("LIMBUS.Setting." + key + ".Name"),
         hint: localize("LIMBUS.Setting." + key + ".Hint"),
         checkbox: typeof fallback === "boolean", number: typeof fallback === "number",
@@ -26,8 +21,8 @@ export class LimbusStudioApp extends HandlebarsApplicationMixin(ApplicationV2) {
         min: key === "cameraDuration" ? 200 : 0,
         max: key === "cameraDuration" ? 1500 : 1,
         step: key === "cameraDuration" ? 50 : 0.05,
-        choices: choices[key]?.map(choice => ({
-          value: choice, label: localize("LIMBUS.Choice." + choice), selected: choice === value
+        choices: CHOICES[key]?.map(choice => ({
+          value: choice, label: localize(choiceKey(choice)), selected: choice === value
         })) ?? null };
     };
     return { ...context, world: game.user?.isGM ? WORLD_KEYS.map(field) : [],

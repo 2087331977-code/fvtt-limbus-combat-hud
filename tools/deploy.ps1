@@ -20,9 +20,13 @@ try {
   if ($LocalOnly) { return }
   $Version = (Get-Content "module.json" -Raw | ConvertFrom-Json).version
   $Tag = "v$Version"
-  $Existing = git remote get-url origin 2>$null
-  if ($LASTEXITCODE -ne 0) { git remote add origin $RemoteUrl }
-  elseif ($Existing -ne $RemoteUrl) { git remote set-url origin $RemoteUrl }
+  $Remotes = @(git remote)
+  if ($Remotes -notcontains "origin") {
+    git remote add origin $RemoteUrl
+  } else {
+    $Existing = (git remote get-url origin).Trim()
+    if ($Existing -ne $RemoteUrl) { git remote set-url origin $RemoteUrl }
+  }
   git add .gitignore .gitattributes module.json README.md lang assets scripts styles templates tests tools deploy.bat .github/workflows/release.yml
   $Changes = git diff --cached --name-only
   if ($Changes) {

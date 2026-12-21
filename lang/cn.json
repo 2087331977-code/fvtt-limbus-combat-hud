@@ -21,6 +21,8 @@
       "EndTurnHint": "在按键设置中绑定快捷键"
     },
     "Choice": {
+      "topLeft": "左上角",
+      "bottomLeft": "左下角（原版位置）",
       "notHidden": "非隐藏目标",
       "visionStrict": "严格视野",
       "always": "始终居中",
@@ -54,6 +56,10 @@
       "enabled": {
         "Name": "启用模块",
         "Hint": "设置启用模块。"
+      },
+      "bannerPosition": {
+        "Name": "伤害横幅位置",
+        "Hint": "选择黑金伤害横幅显示在左上角或左下角（边狱原版位置）。"
       },
       "bannerEnabled": {
         "Name": "显示伤害横幅",

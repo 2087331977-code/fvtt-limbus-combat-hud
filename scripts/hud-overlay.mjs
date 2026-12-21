@@ -33,10 +33,25 @@ export class LimbusCombatHUD {
     this.banner = document.createElement("section");
     this.banner.className = "limbus-damage-banner";
     this.banner.setAttribute("aria-label", game.i18n.localize("LIMBUS.Hud.DamageAria"));
-    this.banner.append(image("limbus-banner-frame", "limbus-banner-frame"), image("limbus-gear", "limbus-gear"));
-    this.digits = document.createElement("div");
-    this.digits.className = "limbus-digits";
-    this.banner.append(this.digits, image("limbus-slash-burst", "limbus-slash-burst"));
+    this.root.innerHTML = `<svg class="limbus-svg-defs" aria-hidden="true">
+      <defs><filter id="limbus-gold-texture" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency=".32" numOctaves="2" result="grain"/>
+        <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.5" xChannelSelector="R" yChannelSelector="G" result="paint"/>
+        <feColorMatrix in="grain" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.1 0 0 0 .02"/>
+        <feComposite in="paint" operator="in"/>
+      </filter></defs>
+    </svg>`;
+    this.banner.innerHTML = `<div class="limbus-ribbon-sheen" aria-hidden="true"></div>
+      <div class="limbus-ribbon-sparks" aria-hidden="true"></div>
+      <div class="limbus-ribbon-content">
+        <span class="limbus-total-label">TOTAL</span>
+        <div class="limbus-digits"></div>
+      </div>`;
+    this.banner.prepend(image("limbus-fluid-ribbon", "limbus-ribbon-svg"));
+    this.digits = this.banner.querySelector(".limbus-digits");
+    this.sparks = this.banner.querySelector(".limbus-ribbon-sparks");
+    this.countRaf = null;
+    this.effects = new Map();
     this.vignette = document.createElement("div");
     this.vignette.className = "limbus-vignette";
     this.vignette.setAttribute("aria-hidden", "true");
@@ -79,35 +94,74 @@ export class LimbusCombatHUD {
     this.root.style.setProperty("--limbus-top-offset", Math.min(height - 110, Math.max(18, navBottom)) + "px");
     this.root.style.setProperty("--limbus-right-offset", Math.max(0, ...right) + "px");
   }
-  setTotal(total, impact = true) {
-    const numeric = Math.max(0, Math.floor(Number(total) || 0));
-    const before = this.total; this.total = numeric;
-    this.banner.dataset.tier = String(tierFor(numeric));
+  restartEffect(element, name, duration) {
+    window.clearTimeout(this.effects.get(name));
+    element.classList.remove(name);
+    void element.offsetWidth;
+    element.classList.add(name);
+    this.effects.set(name, window.setTimeout(() => {
+      element.classList.remove(name);
+      this.effects.delete(name);
+    }, duration));
+  }
+  playTurnEnter() {
+    if (!this.banner.hidden && !reducedMotion()) this.restartEffect(this.banner, "is-entering", 580);
+  }
+  spawnSparks(tier) {
+    this.sparks.replaceChildren();
+    for (let i = 0; i < 4 + tier; i++) {
+      const spark = document.createElement("i");
+      const x = 12 + Math.random() * 65;
+      spark.style.left = x + "%";
+      spark.style.top = (7 + x * 0.9) + "%";
+      spark.style.setProperty("--sx", (12 + Math.random() * 44) + "px");
+      spark.style.setProperty("--sy", (-18 - Math.random() * 40) + "px");
+      spark.style.animationDelay = Math.random() * 80 + "ms";
+      this.sparks.append(spark);
+    }
+    window.clearTimeout(this.sparkTimeout);
+    this.sparkTimeout = window.setTimeout(() => this.sparks.replaceChildren(), 650);
+  }
+  renderDigits(numeric) {
     const digits = String(numeric).replace(/[^0-9]/g, "");
-    this.digits.replaceChildren(...[...digits].map((digit, index) => {
+    if (this.digits.textContent === digits) return;
+    this.digits.style.setProperty("--digit-fit", Math.min(1, 2.48 / digits.length));
+    this.digits.replaceChildren(...[...digits].map(digit => {
       const slot = document.createElement("span");
       slot.className = "limbus-digit";
       slot.textContent = digit;
-      if (impact && numeric > before && !reducedMotion()) {
-        slot.style.animationDelay = index * 35 + "ms";
-        let ticks = 0;
-        const timer = window.setInterval(() => {
-          slot.textContent = ticks++ < 4 ? String(Math.floor(Math.random() * 10)) : digit;
-          if (ticks > 4) window.clearInterval(timer);
-        }, 30);
-      }
       return slot;
     }));
-    if (impact && numeric > before && !reducedMotion()) {
-      this.banner.classList.remove("is-impact");
-      void this.banner.offsetWidth;
-      this.banner.classList.add("is-impact");
-      window.setTimeout(() => this.banner?.classList.remove("is-impact"), 400);
-    }
+  }
+  setTotal(total, impact = true) {
+    window.cancelAnimationFrame(this.countRaf);
+    this.countRaf = null;
+    const numeric = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(Number(total) || 0)));
+    const before = this.total;
+    this.total = numeric;
+    this.banner.dataset.tier = String(tierFor(numeric));
     this.refresh();
+    if (!impact || numeric <= before || reducedMotion() || this.banner.hidden) {
+      this.banner.classList.remove("is-impact");
+      this.sparks.replaceChildren();
+      this.renderDigits(numeric);
+      return;
+    }
+    const start = performance.now();
+    const tick = now => {
+      const t = Math.max(0, Math.min(1, (now - start) / 240));
+      this.renderDigits(Math.round(before + (numeric - before) * (1 - Math.pow(1 - t, 3))));
+      this.countRaf = t < 1 ? window.requestAnimationFrame(tick) : null;
+    };
+    this.countRaf = window.requestAnimationFrame(tick);
+    this.banner.classList.remove("is-entering");
+    this.restartEffect(this.banner, "is-impact", 420);
+    this.spawnSparks(tierFor(numeric));
   }
   refresh(combat = game.combat) {
     const config = this.getConfig();
+    const pos = config.bannerPosition === "bottom-left" ? "bottom-left" : "top-left";
+    this.banner.dataset.position = pos;
     const inCombat = Boolean(getTurnKey(combat));
     this.banner.hidden = !config.enabled || !config.bannerEnabled || (!inCombat && !this.previewBanner) ||
       (this.total === 0 && !config.showBannerAtZero);
@@ -115,10 +169,7 @@ export class LimbusCombatHUD {
   }
   triggerTurnVignette() {
     if (!this.getConfig().vignetteEnabled || reducedMotion()) return;
-    this.vignette.classList.remove("is-active");
-    void this.vignette.offsetWidth;
-    this.vignette.classList.add("is-active");
-    window.setTimeout(() => this.vignette?.classList.remove("is-active"), 700);
+    this.restartEffect(this.vignette, "is-active", 700);
   }
   setPreviewEndTurn(enabled) { this.previewEndTurn = Boolean(enabled); this.refresh(); }
   onTurnKeyChanged() {
@@ -144,6 +195,10 @@ export class LimbusCombatHUD {
     this.resizeObserver?.disconnect();
     window.removeEventListener("resize", this.updateOffsets);
     window.clearTimeout(this.busyTimeout);
+    window.cancelAnimationFrame(this.countRaf);
+    window.clearTimeout(this.sparkTimeout);
+    for (const timer of this.effects.values()) window.clearTimeout(timer);
+    this.effects.clear();
     this.root?.remove();
   }
 }

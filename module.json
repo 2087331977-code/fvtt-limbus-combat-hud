@@ -2,7 +2,7 @@
   "id": "fvtt-limbus-combat-hud",
   "title": "边狱巴士战斗视觉辅助 (Limbus Combat HUD)",
   "description": "Foundry VTT v14 边狱巴士风格战斗辅助：全客户端回合镜头居中、纯数字伤害横幅、一键结束回合与战斗画布特效。 Limbus-inspired all-client turn camera, pure-digit damage banner, end-turn control and combat VFX.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371",

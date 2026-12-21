@@ -3,17 +3,22 @@ import { MODULE_ID } from "./constants.mjs";
 export const DEFAULTS = Object.freeze({
   cameraCenterEnabled: true, cameraVisibilityRule: "notHidden", cameraDuration: 550,
   damageTargetFilter: "nonSelf", gmEndTurnMode: "allTurns",
-  enabled: true, bannerEnabled: true, showBannerAtZero: true,
+  enabled: true, bannerEnabled: true, bannerPosition: "top-left", showBannerAtZero: true,
   endTurnControlEnabled: true, canvasVfxEnabled: true, vignetteEnabled: true,
   soundEnabled: true, soundVolume: 0.45
 });
 export const WORLD_KEYS = ["cameraCenterEnabled", "cameraVisibilityRule", "cameraDuration", "damageTargetFilter", "gmEndTurnMode"];
 export const CLIENT_KEYS = Object.keys(DEFAULTS).filter(key => !WORLD_KEYS.includes(key));
-const CHOICES = {
+export const CHOICES = {
+  bannerPosition: ["top-left", "bottom-left"],
   cameraVisibilityRule: ["notHidden", "visionStrict", "always"],
   damageTargetFilter: ["nonSelf", "hostileOnly"],
   gmEndTurnMode: ["allTurns", "npcTurnsOnly", "hidden"]
 };
+export function choiceKey(value) {
+  const labels = { "top-left": "topLeft", "bottom-left": "bottomLeft" };
+  return "LIMBUS.Choice." + (labels[value] ?? value);
+}
 export function getConfig() {
   const config = {};
   for (const [key, fallback] of Object.entries(DEFAULTS)) {
@@ -32,11 +37,12 @@ export function registerSettings(StudioClass, onEndTurnHotkey) {
     icon: "fa-solid fa-crosshairs", type: StudioClass, restricted: false
   });
   for (const [key, fallback] of Object.entries(DEFAULTS)) {
-    const choices = CHOICES[key] && Object.fromEntries(CHOICES[key].map(value => [value, `LIMBUS.Choice.${value}`]));
+    const choices = CHOICES[key] && Object.fromEntries(CHOICES[key].map(value => [value, choiceKey(value)]));
     game.settings.register(MODULE_ID, key, {
       name: `LIMBUS.Setting.${key}.Name`, hint: `LIMBUS.Setting.${key}.Hint`,
       scope: WORLD_KEYS.includes(key) ? "world" : "client", config: true,
       type: typeof fallback === "boolean" ? Boolean : typeof fallback === "number" ? Number : String,
+      ...(key === "bannerPosition" ? { onChange: () => game.limbusCombat?.refresh() } : {}),
       default: fallback, ...(choices ? { choices } : {}),
       ...(key === "cameraDuration" ? { range: { min: 200, max: 1500, step: 50 } } : {}),
       ...(key === "soundVolume" ? { range: { min: 0, max: 1, step: 0.05 } } : {})
