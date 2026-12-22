@@ -1,4 +1,4 @@
-import { MODULE_ID, SOCKET_NAME, normalizeCutInConfig, resolveActorCutIn, isSpellCastMessage, getTurnKey, isPrimaryGM, tierFor } from "./constants.mjs";
+import { MODULE_ID, SOCKET_NAME, normalizeCutInConfig, resolveActorCutIn, isSpellCastMessage, getTurnKey, isCombatActiveOnScene, isPrimaryGM, tierFor } from "./constants.mjs";
 import { registerSettings, getConfig } from "./settings.mjs";
 import { LimbusSoundFX } from "./sound-fx.mjs";
 import { TurnDamageTracker } from "./damage-tracker.mjs";
@@ -8,6 +8,8 @@ import { LimbusStudioApp } from "./studio-app.mjs";
 
 import { LimbusCutInConfigApp } from "./cutin-config-app.mjs";
 
+const CUTIN_COALESCE_MS = 600;
+let lastCutInAt = 0;
 const triggeredCutInTurns = new Set();
 function isActorMatchingActive(combat, actorId, tokenId) {
   const active = combat?.combatant;
@@ -16,16 +18,20 @@ function isActorMatchingActive(combat, actorId, tokenId) {
   return Boolean(actorId && actorId === active.actorId);
 }
 
-function maybeTriggerTurnCutIn(combat, { broadcast = true, overrideCutIn = null } = {}) {
+function maybeTriggerTurnCutIn(combat, { broadcast = true, overrideCutIn = null, reason = "first" } = {}) {
   const turnKey = getTurnKey(combat);
-  if (!turnKey || triggeredCutInTurns.has(turnKey)) return false;
+  if (!turnKey) return false;
+  if (reason !== "kill" && triggeredCutInTurns.has(turnKey)) return false;
+  const now = Date.now();
+  if (now - lastCutInAt < CUTIN_COALESCE_MS) return false;
   const cutIn = overrideCutIn ? normalizeCutInConfig(overrideCutIn) :
     resolveActorCutIn(combat.combatant.actor, combat.combatant.actorId);
   if (!cutIn?.enabled || !cutIn.img) return false;
   triggeredCutInTurns.add(turnKey);
   if (triggeredCutInTurns.size > 64) triggeredCutInTurns.delete(triggeredCutInTurns.values().next().value);
+  lastCutInAt = now;
   if (canViewCombatToken(combat, getConfig())) hud.showCutIn(cutIn);
-  if (broadcast) game.socket.emit(SOCKET_NAME, { type: "cutInTrigger", combatId: combat.id, turnKey, cutIn });
+  if (broadcast) game.socket.emit(SOCKET_NAME, { type: "cutInTrigger", combatId: combat.id, turnKey, reason, cutIn });
   return true;
 }
 
@@ -63,11 +69,11 @@ function refresh() {
   hud.refresh();
   vfx?.syncCombat(game.combat, getConfig());
 }
-function updateBanner({ turnKey, total, delta = 0, hitSeq = 0 }) {
+function updateBanner({ turnKey, total, delta = 0, hitSeq = 0, killed = false }) {
   if (!hud || turnKey !== getTurnKey(game.combat)) return;
   if ((tracker.lastRenderedByTurn.get(turnKey) ?? -1) >= hitSeq) return;
   tracker.lastRenderedByTurn.set(turnKey, hitSeq);
-  if (delta > 0) maybeTriggerTurnCutIn(game.combat, { broadcast: isPrimaryGM() });
+  if (delta > 0) maybeTriggerTurnCutIn(game.combat, { broadcast: isPrimaryGM(), reason: killed ? "kill" : "first" });
   hud.setTotal(total, delta > 0);
   const config = getConfig();
   if (delta > 0 && config.enabled && config.soundEnabled) soundFx.playDamageHit(tierFor(total), config.soundVolume);
@@ -82,7 +88,10 @@ function clearPreviewFlags() {
 async function handleTurnStart(combat, broadcast = false) {
   clearPreviewFlags();
   const turnKey = getTurnKey(combat);
-  if (!turnKey || turnKey !== lastTurnKey) hud.hideCutIn();
+  if (!turnKey || turnKey !== lastTurnKey) {
+    hud.hideCutIn();
+    lastCutInAt = 0;
+  }
   if (!turnKey) {
     lastTurnKey = null; hud.onTurnKeyChanged(null); hud.setTotal(0, false, null);
     vfx.syncCombat(null, getConfig()); return;
@@ -148,7 +157,8 @@ function socketMessage(payload) {
   if (!payload || payload.combatId !== game.combat?.id) return;
   if (payload.type === "cutInTrigger") {
     if (payload.turnKey === getTurnKey(game.combat))
-      maybeTriggerTurnCutIn(game.combat, { broadcast: false, overrideCutIn: payload.cutIn });
+      maybeTriggerTurnCutIn(game.combat, { broadcast: false, overrideCutIn: payload.cutIn,
+        reason: payload.reason === "kill" ? "kill" : "first" });
   } else if (payload.type === "turnStart") {
     if (payload.turnKey === getTurnKey(game.combat)) handleTurnStart(game.combat);
   } else if (payload.type === "damageSync") {
@@ -213,6 +223,7 @@ Hooks.once("ready", () => {
     if (lastTurnKey && !lastTurnKey.startsWith(combat.id + ":") && game.combat?.id !== combat.id) return;
     clearPreviewFlags();
     hud.hideCutIn();
+    lastCutInAt = 0;
     const remaining = game.combat?.id === combat.id ? null : game.combat;
     lastTurnKey = getTurnKey(remaining);
     hud.onTurnKeyChanged(remaining);
@@ -221,7 +232,16 @@ Hooks.once("ready", () => {
   });
   Hooks.on("deleteCombatant", () => refresh());
   Hooks.on("createCombatant", () => refresh());
-  Hooks.on("updateCombatant", () => refresh());
+  Hooks.on("updateCombatant", (combatant, changed) => {
+    refresh();
+    if (changed?.defeated === true && isCombatActiveOnScene(game.combat)) {
+      const active = game.combat.combatant;
+      if (!combatant?.id || !active?.id || combatant.id === active.id) return;
+      const td = combatant.token?.disposition, ad = active.token?.disposition;
+      if (td == null || ad == null || td !== ad)
+        maybeTriggerTurnCutIn(game.combat, { broadcast: isPrimaryGM(), reason: "kill" });
+    }
+  });
   Hooks.on("preUpdateActor", (actor, changes, options) => tracker.recordPreUpdate(actor, changes, options));
   Hooks.on("updateActor", (actor, changed, options) => tracker.handleActorUpdate(actor, changed, options));
   Hooks.on("createToken", tokenDoc => tracker.seedActor(tokenDoc.actor));

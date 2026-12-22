@@ -168,7 +168,11 @@ def validate_scripts() -> None:
           "Cut-in SVG must have both borders and no text")
     for key in ("normalizeCutInConfig", "resolveActorCutIn", "isSpellCastMessage"):
         check(f"export function {key}(" in constants, f"Missing {key}")
-    for key in ("cutInTrigger", "triggeredCutInTurns", "getHeaderControlsApplicationV2",
+    for key in ("CUTIN_COALESCE_MS = 600", "changed?.defeated === true",
+                'reason: killed ? "kill" : "first"', 'payload.reason === "kill"',
+                'reason !== "kill" && triggeredCutInTurns.has(turnKey)',
+                "now - lastCutInAt < CUTIN_COALESCE_MS", "turnKey, reason, cutIn",
+                "cutInTrigger", "triggeredCutInTurns", "getHeaderControlsApplicationV2",
                 "getActorSheetHeaderButtons", "midi-qol.AttackRollComplete", "dnd5e.postUseActivity"):
         check(key in main, f"Missing cut-in integration: {key}")
     check('String(numeric).replace(/[^0-9]/g, "")' in hud,
@@ -185,6 +189,10 @@ def validate_scripts() -> None:
 def python_damage_rules() -> None:
     """A second behavioral gate for environments without Node."""
     source = (ROOT / "scripts/damage-tracker.mjs").read_text(encoding="utf-8")
+    check("export function isEnemyKillEvent(" in source, "Missing enemy kill detection")
+    check("const killed = isEnemyKillEvent(" in source and
+          source.count("delta: result.delta, hitSeq, killed") == 2,
+          "Missing kill flag in local damage or damageSync")
     required = ("next.hp > prev.hp", "prev.temp - next.temp", "options?.limbusIgnore",
                 "targetTokenId === activeTokenId", '"third-party-attacker"',
                 '"self-damage-taken"', '"same-disposition"',
@@ -271,8 +279,15 @@ delete globalThis.foundry;
 import {CLIENT_KEYS, CHOICES, choiceKey} from './scripts/settings.mjs';
 assert(CLIENT_KEYS.includes('bannerPosition'));
 assert.deepEqual(CHOICES.bannerPosition.map(choiceKey), ['LIMBUS.Choice.topLeft','LIMBUS.Choice.bottomLeft']);
-import {extractActorHealth, computeDamageDelta, isSameCombatantTarget, shouldCountDamageEvent, TurnDamageTracker}
+import {extractActorHealth, computeDamageDelta, isSameCombatantTarget, shouldCountDamageEvent, isEnemyKillEvent, TurnDamageTracker}
   from './scripts/damage-tracker.mjs';
+const lethal = {prev:{hp:10}, next:{hp:0}, counted:true, targetDisposition:-1, activeDisposition:1};
+assert.equal(isEnemyKillEvent(lethal), true);
+assert.equal(isEnemyKillEvent({...lethal, prev:{hp:0}}), false);
+assert.equal(isEnemyKillEvent({...lethal, next:{hp:1}}), false);
+assert.equal(isEnemyKillEvent({...lethal, targetDisposition:1}), false);
+assert.equal(isEnemyKillEvent({...lethal, counted:false}), false);
+assert.equal(isEnemyKillEvent({...lethal, targetDisposition:null}), true);
 const p={hp:20,temp:5};
 assert.deepEqual(extractActorHealth({system:{attributes:{hp:{value:'20',temp:'5'}}}}),p);
 assert.equal(computeDamageDelta(p,{hp:20,temp:0}),5);

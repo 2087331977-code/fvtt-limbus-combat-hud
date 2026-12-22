@@ -44,6 +44,12 @@ function ownerIds(actor) {
   return [...(globalThis.game?.users ?? [])].filter(user =>
     !user.isGM && actor.testUserPermission?.(user, "OWNER")).map(user => user.id);
 }
+
+export function isEnemyKillEvent({ prev, next, counted, targetDisposition, activeDisposition }) {
+  return Boolean(counted && prev && next && prev.hp > 0 && next.hp <= 0 &&
+    (targetDisposition == null || activeDisposition == null || targetDisposition !== activeDisposition));
+}
+
 export class TurnDamageTracker {
   constructor(onDamage = () => {}) {
     this.onDamage = onDamage;
@@ -130,10 +136,15 @@ export class TurnDamageTracker {
       targetFilter: globalThis.game?.settings?.get(MODULE_ID, "damageTargetFilter") ?? "nonSelf"
     });
     if (!result.counted) return;
+    const killed = isEnemyKillEvent({
+      prev, next, counted: result.counted,
+      targetDisposition: activeTokenDoc?.disposition,
+      activeDisposition: active.token?.disposition
+    });
     const state = this.turnTotals.get(turnKey) ?? { total: 0, hitSeq: 0 };
     const total = state.total + result.delta, hitSeq = state.hitSeq + 1;
     this.turnTotals.set(turnKey, { total, hitSeq });
-    this.onDamage({ turnKey, total, delta: result.delta, hitSeq });
+    this.onDamage({ turnKey, total, delta: result.delta, hitSeq, killed });
     if (globalThis.game?.user?.isGM && getTurnKey(combat) === turnKey) {
       try {
         this.flagWrite = this.flagWrite.catch(() => {}).then(() =>
@@ -142,7 +153,7 @@ export class TurnDamageTracker {
       }
       catch (error) { console.warn(MODULE_ID, "Could not persist turn damage", error); }
     }
-    globalThis.game?.socket?.emit(SOCKET_NAME, { type: "damageSync", combatId: combat.id, turnKey, total, delta: result.delta, hitSeq });
+    globalThis.game?.socket?.emit(SOCKET_NAME, { type: "damageSync", combatId: combat.id, turnKey, total, delta: result.delta, hitSeq, killed });
   }
   syncTurnFromCombat(combat) {
     const turnKey = getTurnKey(combat);
