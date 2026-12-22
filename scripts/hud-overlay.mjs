@@ -1,4 +1,5 @@
-import { MODULE_ID, getTurnKey, isCombatActiveOnScene, tierFor, reducedMotion } from "./constants.mjs";
+import { canViewCombatToken } from "./canvas-vfx.mjs";
+import { MODULE_ID, normalizeCutInConfig, getTurnKey, isCombatActiveOnScene, tierFor, reducedMotion } from "./constants.mjs";
 const ASSET = "modules/" + MODULE_ID + "/assets/svg/";
 function image(name, className) {
   const element = document.createElement("img");
@@ -65,7 +66,12 @@ export class LimbusCombatHUD {
     this.button.append(label);
     this.button.addEventListener("click", () => this.clickEndTurn());
     this.endWrap.append(this.button);
-    this.root.append(this.banner, this.vignette, this.endWrap);
+    this.cutIn = document.createElement("div");
+    this.cutIn.className = "limbus-cutin";
+    this.cutIn.hidden = true;
+    this.cutIn.innerHTML = CUTIN_FRAME;
+    this.cutInImg = this.cutIn.querySelector(".limbus-cutin-img");
+    this.root.append(this.cutIn, this.banner, this.vignette, this.endWrap);
     document.body.append(this.root);
     this.resizeObserver = globalThis.ResizeObserver ? new ResizeObserver(this.updateOffsets) : null;
     for (const selector of ["#ui-left", "#controls", "#navigation", "#ui-right", "#sidebar"]) {
@@ -158,11 +164,42 @@ export class LimbusCombatHUD {
     this.restartEffect(this.banner, "is-impact", 420);
     this.spawnSparks(tierFor(numeric));
   }
+  showCutIn(rawConfig, { preview = false } = {}) {
+    const cfg = normalizeCutInConfig(rawConfig);
+    if (!cfg.img) return false;
+    const modConfig = this.getConfig();
+    if (!preview && (!cfg.enabled || !modConfig.enabled || !modConfig.cutInEnabled)) return false;
+    this.hideCutIn();
+    this.cutInPreview = preview;
+    applyCutIn(this.cutIn, this.cutInImg, cfg);
+    this.cutIn.hidden = false;
+    this.root.classList.add("has-cutin");
+    void this.cutIn.offsetWidth;
+    this.cutIn.classList.add("is-entering");
+    const duration = preview ? Math.max(1800, modConfig.cutInDuration) : modConfig.cutInDuration;
+    this.cutInHoldTimer = window.setTimeout(() => {
+      if (reducedMotion()) return this.hideCutIn();
+      this.cutIn.classList.add("is-leaving");
+      this.cutInExitTimer = window.setTimeout(() => this.hideCutIn(), 280);
+    }, duration);
+    return true;
+  }
+  hideCutIn() {
+    window.clearTimeout(this.cutInHoldTimer);
+    window.clearTimeout(this.cutInExitTimer);
+    this.cutIn.classList.remove("is-entering", "is-leaving");
+    this.root.classList.remove("has-cutin");
+    this.cutIn.hidden = true;
+    this.cutInPreview = false;
+  }
   refresh(combat = game.combat) {
     const config = this.getConfig();
     const pos = config.bannerPosition === "bottom-left" ? "bottom-left" : "top-left";
     this.banner.dataset.position = pos;
     const inCombat = isCombatActiveOnScene(combat);
+    if (!this.cutIn.hidden && !this.cutInPreview &&
+        (!config.enabled || !config.cutInEnabled || !inCombat || !canViewCombatToken(combat, config)))
+      this.hideCutIn();
     this.banner.hidden = !config.enabled || !config.bannerEnabled || (!inCombat && !this.previewBanner) ||
       (this.total === 0 && !config.showBannerAtZero);
     if (this.banner.hidden) {
@@ -207,6 +244,7 @@ export class LimbusCombatHUD {
     }, 3000);
   }
   destroy() {
+    this.hideCutIn();
     this.resizeObserver?.disconnect();
     window.removeEventListener("resize", this.updateOffsets);
     window.clearTimeout(this.busyTimeout);
@@ -216,4 +254,33 @@ export class LimbusCombatHUD {
     this.effects.clear();
     this.root?.remove();
   }
+}
+
+// Static markup only. The editor renders this same frame as an unescaped partial.
+export const CUTIN_FRAME = `
+  <div class="limbus-cutin-viewport">
+    <div class="limbus-cutin-motion"><img class="limbus-cutin-img" alt="" draggable="false"></div>
+    <div class="limbus-cutin-flash"></div>
+  </div>
+  <svg class="limbus-cutin-frame" viewBox="0 0 460 215" preserveAspectRatio="none" aria-hidden="true">
+    <path class="limbus-cutin-rim" fill="var(--cutin-accent, #e85a1c)"
+      d="M316 0H335L368 54 365 53 384 79 389 91 391 89 418 136 417 128 458 204
+         428 198 432 201 356 189 348 190 291 180 283 181 199 168 202 170
+         99 155 93 157 36 148 34 151 0 146V129L436 184Z
+         M52 154l31 4-18 1z M402 104l9 12 3 9z M375 195l42 6-18 1z"/>
+    <path fill="#050507" d="M319 0H331L360 48 359 43 391 99 394 100 408 124 405 124
+         449 195 432 192 445 198 337 181 331 183 233 168 229 169 133 155
+         129 156 48 144 42 146 0 141V130L72 139 61 135 156 150 160 148
+         300 168 297 165 380 178 372 175 431 185 399 131 399 136 367 80
+         363 78 343 39 344 46Z"/>
+  </svg>`;
+
+export function applyCutIn(frame, img, cfg) {
+  frame.style.setProperty("--cutin-accent", cfg.borderColor);
+  frame.style.setProperty("--cutin-x", cfg.offsetX + "%");
+  frame.style.setProperty("--cutin-y", cfg.offsetY + "%");
+  frame.style.setProperty("--cutin-scale", cfg.scale);
+  frame.style.setProperty("--cutin-flip", cfg.flipX ? -1 : 1);
+  if (!cfg.img) img.removeAttribute("src");
+  else if (img.getAttribute("src") !== cfg.img) img.src = cfg.img;
 }

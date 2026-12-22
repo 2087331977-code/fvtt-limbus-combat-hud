@@ -68,7 +68,7 @@ def validate_locales() -> None:
     for key, value in {**cn, **en}.items():
         check(key.startswith("LIMBUS."), f"Unexpected locale key: {key}")
         check(isinstance(value, str) and bool(value.strip()), f"Empty locale value: {key}")
-    for file in [*list((ROOT / "scripts").glob("*.mjs")), ROOT / "templates/studio.hbs"]:
+    for file in [*list((ROOT / "scripts").glob("*.mjs")), *(ROOT / "templates").glob("*.hbs")]:
         content = file.read_text(encoding="utf-8")
         for key in re.findall(r"LIMBUS\.[A-Za-z][A-Za-z0-9_.]*", content):
             if key.endswith(".") or key in ("LIMBUS.Setting.", "LIMBUS.Choice."):
@@ -92,8 +92,8 @@ def validate_svg() -> None:
             ERRORS.append(f"{name}: {exc}")
 
 
-def validate_template() -> None:
-    source = (ROOT / "templates/studio.hbs").read_text(encoding="utf-8")
+def validate_template(name: str) -> None:
+    source = (ROOT / "templates" / name).read_text(encoding="utf-8")
     stack: list[str] = []
     for match in re.finditer(r"{{\s*([#/]|else)?\s*([^{}]+?)\s*}}", source):
         prefix, body = match.groups()
@@ -141,7 +141,7 @@ def balanced_js(source: str) -> bool:
 
 def validate_scripts() -> None:
     files = list((ROOT / "scripts").glob("*.mjs"))
-    check(len(files) >= 8, "Missing script files")
+    check(len(files) >= 9, "Missing script files")
     for file in files:
         source = file.read_text(encoding="utf-8")
         check(balanced_js(source), f"{file.name}: unbalanced JS delimiters")
@@ -158,6 +158,19 @@ def validate_scripts() -> None:
           "Studio close must reset preview")
     check('Hooks.on("deleteCombatant", () => refresh())' in main, "Missing combatant deletion refresh")
     hud = (ROOT / "scripts/hud-overlay.mjs").read_text(encoding="utf-8")
+    editor = (ROOT / "scripts/cutin-config-app.mjs").read_text(encoding="utf-8")
+    template = (ROOT / "templates/cutin-config.hbs").read_text(encoding="utf-8")
+    check("frame: CUTIN_FRAME" in editor and "{{{frame}}}" in template and
+          "this.cutIn.innerHTML = CUTIN_FRAME" in hud, "Editor must share HUD frame")
+    frame = re.search(r'<svg class="limbus-cutin-frame".*?</svg>', hud, re.S)
+    check(bool(frame) and not re.search(r"<(?:text|tspan)\b", frame.group(), re.I)
+          and "--cutin-accent" in frame.group() and "#050507" in frame.group(),
+          "Cut-in SVG must have both borders and no text")
+    for key in ("normalizeCutInConfig", "resolveActorCutIn", "isSpellCastMessage"):
+        check(f"export function {key}(" in constants, f"Missing {key}")
+    for key in ("cutInTrigger", "triggeredCutInTurns", "getHeaderControlsApplicationV2",
+                "getActorSheetHeaderButtons", "midi-qol.AttackRollComplete", "dnd5e.postUseActivity"):
+        check(key in main, f"Missing cut-in integration: {key}")
     check('String(numeric).replace(/[^0-9]/g, "")' in hud,
           "Banner must sanitize ASCII digits")
     check("slot.textContent = digit" in hud and "this.digits.replaceChildren" in hud,
@@ -209,6 +222,32 @@ def node_damage_rules() -> None:
         check(result.returncode == 0, f"{file.name}: {result.stderr.strip()}")
     script = """
 import assert from 'node:assert/strict';
+import {CUTIN_DEFAULTS, CUTIN_PRESETS, normalizeCutInConfig, resolveActorCutIn,
+        isSpellCastMessage, MODULE_ID} from './scripts/constants.mjs';
+assert.deepEqual(normalizeCutInConfig(null), CUTIN_DEFAULTS);
+assert.equal(CUTIN_PRESETS.length, 8);
+assert.deepEqual(normalizeCutInConfig({enabled:0,img:' art.webp ',offsetX:110,offsetY:-200,
+  scale:4,flipX:1,borderColor:' #AbCDEF '}), {enabled:false,img:'art.webp',offsetX:100,
+  offsetY:-100,scale:3,flipX:true,borderColor:'#abcdef'});
+assert.deepEqual(normalizeCutInConfig({img:1,offsetX:NaN,offsetY:Infinity,scale:null,
+  borderColor:'red'}), CUTIN_DEFAULTS);
+assert.equal(normalizeCutInConfig({scale:-1}).scale,0.4);
+assert.equal(normalizeCutInConfig({scale:1.236}).scale,1.24);
+assert.equal(normalizeCutInConfig({offsetY:1.23}).offsetY,1.2);
+const baseActor = {flags:{[MODULE_ID]:{cutIn:{img:'base'}}}};
+globalThis.game = {actors:new Map([['base',baseActor]])};
+assert.equal(resolveActorCutIn({id:'base',getFlag:()=>({img:' '})}).img,'base');
+assert.equal(resolveActorCutIn({id:'synthetic'},'base').img,'base');
+assert.equal(resolveActorCutIn({getFlag:()=>({enabled:false})},'base'),null);
+assert.equal(resolveActorCutIn({getFlag:()=>({img:'own'})},'base').img,'own');
+assert.equal(resolveActorCutIn(null),null);
+delete globalThis.game;
+for (const flags of [{dnd5e:{item:{type:'spell'}}},{dnd5e:{roll:{type:'spell'}}},
+  {dnd5e:{use:{item:{type:'spell'}}}},{'midi-qol':{itemType:'spell'}}])
+  assert.equal(isSpellCastMessage({flags}),true);
+for (const type of ['save','skill','attack','damage'])
+  assert.equal(isSpellCastMessage({flags:{dnd5e:{roll:{type},item:{type:'weapon'}}}}),false);
+assert.equal(isSpellCastMessage({}),false);
 import {isCombatActiveOnScene, getTurnKey} from './scripts/constants.mjs';
 globalThis.canvas = {scene:{id:'S'}};
 const activeCombat = {id:'C', started:true, active:true, round:1, combatant:{id:'A'}, scene:{id:'S'}};
@@ -297,12 +336,14 @@ assert.equal(canvasTracker.turnTotals.size,0);
 
 def main() -> int:
     validate_manifest(); validate_locales(); validate_svg()
-    validate_template(); validate_scripts(); python_damage_rules(); node_damage_rules()
+    for name in ("studio.hbs", "cutin-config.hbs"):
+        validate_template(name)
+    validate_scripts(); python_damage_rules(); node_damage_rules()
     if ERRORS:
         for error in ERRORS:
             print("FAIL:", error)
         return 1
-    print("PASS: module manifest, locales, SVG, template, scripts and damage rules")
+    print("PASS: module manifest, locales, SVG, templates, scripts, cut-ins and damage rules")
     return 0
 
 

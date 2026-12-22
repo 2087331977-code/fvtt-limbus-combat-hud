@@ -18,9 +18,9 @@ export class LimbusStudioApp extends HandlebarsApplicationMixin(ApplicationV2) {
         hint: localize("LIMBUS.Setting." + key + ".Hint"),
         checkbox: typeof fallback === "boolean", number: typeof fallback === "number",
         checked: Boolean(value), value,
-        min: key === "cameraDuration" ? 200 : 0,
-        max: key === "cameraDuration" ? 1500 : 1,
-        step: key === "cameraDuration" ? 50 : 0.05,
+        min: key === "cutInDuration" ? 800 : key === "cameraDuration" ? 200 : 0,
+        max: key === "cutInDuration" ? 5000 : key === "cameraDuration" ? 1500 : 1,
+        step: key === "cutInDuration" ? 100 : key === "cameraDuration" ? 50 : 0.05,
         choices: CHOICES[key]?.map(choice => ({
           value: choice, label: localize(choiceKey(choice)), selected: choice === value
         })) ?? null };
@@ -37,6 +37,7 @@ export class LimbusStudioApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     const root = this.element;
+    root.querySelector("[data-action='cutin']")?.addEventListener("click", () => game.limbusCombat.openCutInConfig());
     root.querySelector("[data-action='save']")?.addEventListener("click", () => this.save());
     root.querySelector("[data-action='reset']")?.addEventListener("click", () => this.reset());
     root.querySelector("[data-action='preview-turn']")?.addEventListener("click", () => game.limbusCombat.triggerPreview("turn"));
@@ -58,9 +59,11 @@ export class LimbusStudioApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _onClose(options) {
     super._onClose?.(options);
     game.limbusCombat?.resetPreview();
+    game.limbusCombat?.hideCutIn?.();
   }
   async reset() {
     game.limbusCombat?.resetPreview();
+    game.limbusCombat?.hideCutIn?.();
     for (const key of Object.keys(DEFAULTS)) {
       if (WORLD_KEYS.includes(key) && !game.user?.isGM) continue;
       await game.settings.set(MODULE_ID, key, DEFAULTS[key]);

@@ -97,3 +97,67 @@
   .limbus-damage-banner,.limbus-damage-banner *,.limbus-vignette{animation:none!important}
   .limbus-ribbon-sheen,.limbus-ribbon-sparks{display:none}
 }
+
+/* Independent translate keeps ribbon impact and entrance transforms intact. */
+#fvtt-limbus-combat-root .limbus-damage-banner[data-position="top-left"]{
+  translate:0 0;transition:translate 260ms cubic-bezier(.22,.9,.3,1)
+}
+#fvtt-limbus-combat-root.has-cutin .limbus-damage-banner[data-position="top-left"]{
+  translate:0 min(205px,24vh)
+}
+.limbus-cutin{
+  position:absolute;top:0;left:0;width:min(460px,46vw);aspect-ratio:460 / 215;
+  pointer-events:none;isolation:isolate;transform-origin:0 25%
+}
+.limbus-cutin-viewport,.limbus-cutin-motion,.limbus-cutin-flash,.limbus-cutin-frame{
+  position:absolute;inset:0;width:100%;height:100%
+}
+.limbus-cutin-viewport{clip-path:polygon(0% 0%,71% 0%,96% 88%,0% 62%);background:#09090c}
+.limbus-cutin .limbus-cutin-img{
+  display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;
+  border:0;border-radius:0;transform:translate(var(--cutin-x),var(--cutin-y)) scale(var(--cutin-scale)) scaleX(var(--cutin-flip))
+}
+.limbus-cutin-img:not([src]){visibility:hidden}
+.limbus-cutin-frame{overflow:visible}
+.limbus-cutin-rim{filter:drop-shadow(0 0 12px var(--cutin-accent, #e85a1c))}
+.limbus-cutin-flash{opacity:0;background:linear-gradient(105deg,#fff,transparent 75%);mix-blend-mode:screen}
+.limbus-cutin.is-entering{animation:limbus-cutin-slam 260ms cubic-bezier(.16,.85,.26,1) both}
+.limbus-cutin.is-entering .limbus-cutin-motion{animation:limbus-cutin-settle 420ms ease-out both,limbus-cutin-drift 5s 420ms linear forwards}
+.limbus-cutin.is-entering .limbus-cutin-flash{animation:limbus-cutin-light 300ms ease-out}
+.limbus-cutin.is-leaving{animation:limbus-cutin-sweep 280ms ease-in both}
+@keyframes limbus-cutin-slam{
+  from{transform:translateX(-110%) skewX(-9deg)}70%{transform:translateX(2%)}to{transform:none}
+}
+@keyframes limbus-cutin-light{0%,100%{opacity:0}35%{opacity:.65}}
+@keyframes limbus-cutin-settle{from{transform:scale(1.14)}to{transform:scale(1)}}
+@keyframes limbus-cutin-drift{to{transform:scale(1.035) translateX(-.6%)}}
+@keyframes limbus-cutin-sweep{20%{transform:translateX(2%)}to{transform:translate(-112%,-12%) skewX(-12deg);opacity:0}}
+.limbus-cutin-editor{
+  display:grid;gap:10px;grid-template-columns:minmax(0,1fr);padding:14px;background:#14161d;color:#f2dfba;overflow:auto
+}
+.limbus-cutin-editor :is(header,footer,label,.limbus-cutin-editor-path,.limbus-cutin-editor-colors){
+  display:flex;align-items:center;gap:8px
+}
+.limbus-cutin-editor header{justify-content:space-between;color:#efbd67}
+.limbus-cutin-dropzone{
+  position:relative;width:min(100%,460px,46vw);aspect-ratio:460 / 215;margin:auto;
+  outline:1px dashed #a67f3a;background:linear-gradient(145deg,#352631,#111116);
+  touch-action:none;cursor:grab;user-select:none
+}
+.limbus-cutin-dropzone:active{cursor:grabbing}
+.limbus-cutin-dropzone.is-dragover{outline:2px solid #ffbc52;background:#492720}
+.limbus-cutin-dropzone .limbus-cutin{width:100%}
+.limbus-cutin-dropzone small{position:absolute;bottom:3%;left:2%;pointer-events:none;text-shadow:0 1px 3px black}
+.limbus-cutin-editor button{width:auto;background:#4c1a20;color:#ffe2a6;border:1px solid #aa8549;white-space:nowrap}
+.limbus-cutin-editor footer button{flex:1}
+.limbus-cutin-editor-path input{flex:1;min-width:0;background:#252831;color:#eee}
+.limbus-cutin-editor label.limbus-cutin-editor-range{display:grid;grid-template-columns:6em 1fr 4em}
+.limbus-cutin-editor output{text-align:right;font-variant-numeric:tabular-nums}
+.limbus-cutin-editor-colors{flex-wrap:wrap}
+.limbus-cutin-editor input[type=color]{width:42px}
+.limbus-cutin-editor button[data-color]{width:24px;height:24px;min-height:0;border:1px solid #000;border-radius:50%;padding:0}
+.limbus-cutin-editor [aria-pressed=true]{outline:2px solid #fff;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){
+  .limbus-cutin,.limbus-cutin *{animation:none!important}
+  #fvtt-limbus-combat-root .limbus-damage-banner[data-position="top-left"]{transition:none}
+}

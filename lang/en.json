@@ -88,7 +88,37 @@
       "soundVolume": {
         "Name": "Sound volume",
         "Hint": "Configure sound volume."
+      },
+      "cutInEnabled": {
+        "Name": "Attack cut-ins",
+        "Hint": "Show the active combatant’s portrait on this client."
+      },
+      "cutInDuration": {
+        "Name": "Cut-in duration (ms)",
+        "Hint": "Hold the portrait for 800 to 5000 ms before it exits."
       }
+    },
+    "CutIn": {
+      "Title": "Attack Cut-In",
+      "SheetButton": "Configure Attack Cut-In",
+      "Enabled": "Enable for this actor",
+      "Drop": "Drop image · Drag to pan · Scroll to zoom",
+      "Path": "Image path",
+      "Browse": "Browse",
+      "Clear": "Clear",
+      "OffsetX": "Horizontal",
+      "OffsetY": "Vertical",
+      "Scale": "Zoom",
+      "Flip": "Flip horizontally",
+      "Color": "Outer glow",
+      "Save": "Save",
+      "Preview": "Preview",
+      "Reset": "Reset transform",
+      "Close": "Close",
+      "Saved": "Attack cut-in saved.",
+      "InvalidImage": "Choose a valid image file.",
+      "ImageTooLarge": "Image too large. Use a smaller file or browse server images.",
+      "NoActor": "Select a token you own or assign a character."
     }
   }
 }

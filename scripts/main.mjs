@@ -1,10 +1,60 @@
-import { MODULE_ID, SOCKET_NAME, getTurnKey, isPrimaryGM, tierFor } from "./constants.mjs";
+import { MODULE_ID, SOCKET_NAME, normalizeCutInConfig, resolveActorCutIn, isSpellCastMessage, getTurnKey, isPrimaryGM, tierFor } from "./constants.mjs";
 import { registerSettings, getConfig } from "./settings.mjs";
 import { LimbusSoundFX } from "./sound-fx.mjs";
 import { TurnDamageTracker } from "./damage-tracker.mjs";
-import { CombatCanvasVFX, centerCameraOnCombatant, resolveCombatToken } from "./canvas-vfx.mjs";
+import { CombatCanvasVFX, canViewCombatToken, centerCameraOnCombatant, resolveCombatToken } from "./canvas-vfx.mjs";
 import { LimbusCombatHUD, canShowEndTurn } from "./hud-overlay.mjs";
 import { LimbusStudioApp } from "./studio-app.mjs";
+
+import { LimbusCutInConfigApp } from "./cutin-config-app.mjs";
+
+const triggeredCutInTurns = new Set();
+function isActorMatchingActive(combat, actorId, tokenId) {
+  const active = combat?.combatant;
+  if (!active) return false;
+  if (tokenId && active.tokenId) return tokenId === active.tokenId;
+  return Boolean(actorId && actorId === active.actorId);
+}
+
+function maybeTriggerTurnCutIn(combat, { broadcast = true, overrideCutIn = null } = {}) {
+  const turnKey = getTurnKey(combat);
+  if (!turnKey || triggeredCutInTurns.has(turnKey)) return false;
+  const cutIn = overrideCutIn ? normalizeCutInConfig(overrideCutIn) :
+    resolveActorCutIn(combat.combatant.actor, combat.combatant.actorId);
+  if (!cutIn?.enabled || !cutIn.img) return false;
+  triggeredCutInTurns.add(turnKey);
+  if (triggeredCutInTurns.size > 64) triggeredCutInTurns.delete(triggeredCutInTurns.values().next().value);
+  if (canViewCombatToken(combat, getConfig())) hud.showCutIn(cutIn);
+  if (broadcast) game.socket.emit(SOCKET_NAME, { type: "cutInTrigger", combatId: combat.id, turnKey, cutIn });
+  return true;
+}
+
+function onMidiCutIn(workflow) {
+  if ((workflow?.hitTargets?.size > 0 || workflow?.item?.type === "spell") &&
+      isActorMatchingActive(game.combat, workflow.actor?.id, workflow.token?.id ?? workflow.tokenId))
+    maybeTriggerTurnCutIn(game.combat);
+}
+function onSpellUse(activity) {
+  const item = activity?.item ?? activity;
+  if (item?.type === "spell" && isActorMatchingActive(game.combat, item.actor?.id, item.actor?.token?.id))
+    maybeTriggerTurnCutIn(game.combat);
+}
+function openCutInConfig(actor = globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user.character) {
+  if (!actor?.isOwner) return ui.notifications.warn(game.i18n.localize("LIMBUS.CutIn.NoActor"));
+  return new LimbusCutInConfigApp({ actor }).render({ force: true });
+}
+Hooks.on("getHeaderControlsApplicationV2", (app, controls) => {
+  const actor = app?.document;
+  if (actor?.documentName !== "Actor" || !actor.isOwner || controls.some(c => c.action === "limbusCutIn")) return;
+  controls.push({ icon: "fa-solid fa-image", label: "LIMBUS.CutIn.SheetButton",
+    action: "limbusCutIn", onClick: () => openCutInConfig(actor) });
+});
+Hooks.on("getActorSheetHeaderButtons", (app, buttons) => {
+  const actor = app?.actor;
+  if (!actor?.isOwner || buttons.some(b => b.class === "limbus-cutin-btn")) return;
+  buttons.unshift({ label: game.i18n.localize("LIMBUS.CutIn.SheetButton"), class: "limbus-cutin-btn",
+    icon: "fa-solid fa-image", onclick: () => openCutInConfig(actor) });
+});
 
 let soundFx, tracker, vfx, hud, lastTurnKey = null, previewTotal = null;
 const advancing = new Set();
@@ -17,6 +67,7 @@ function updateBanner({ turnKey, total, delta = 0, hitSeq = 0 }) {
   if (!hud || turnKey !== getTurnKey(game.combat)) return;
   if ((tracker.lastRenderedByTurn.get(turnKey) ?? -1) >= hitSeq) return;
   tracker.lastRenderedByTurn.set(turnKey, hitSeq);
+  if (delta > 0) maybeTriggerTurnCutIn(game.combat, { broadcast: isPrimaryGM() });
   hud.setTotal(total, delta > 0);
   const config = getConfig();
   if (delta > 0 && config.enabled && config.soundEnabled) soundFx.playDamageHit(tierFor(total), config.soundVolume);
@@ -31,6 +82,7 @@ function clearPreviewFlags() {
 async function handleTurnStart(combat, broadcast = false) {
   clearPreviewFlags();
   const turnKey = getTurnKey(combat);
+  if (!turnKey || turnKey !== lastTurnKey) hud.hideCutIn();
   if (!turnKey) {
     lastTurnKey = null; hud.onTurnKeyChanged(null); hud.setTotal(0, false, null);
     vfx.syncCombat(null, getConfig()); return;
@@ -94,7 +146,10 @@ function causalFromMidi(workflow) {
 }
 function socketMessage(payload) {
   if (!payload || payload.combatId !== game.combat?.id) return;
-  if (payload.type === "turnStart") {
+  if (payload.type === "cutInTrigger") {
+    if (payload.turnKey === getTurnKey(game.combat))
+      maybeTriggerTurnCutIn(game.combat, { broadcast: false, overrideCutIn: payload.cutIn });
+  } else if (payload.type === "turnStart") {
     if (payload.turnKey === getTurnKey(game.combat)) handleTurnStart(game.combat);
   } else if (payload.type === "damageSync") {
     if (payload.turnKey === getTurnKey(game.combat) && tracker.adoptSync(payload))
@@ -129,7 +184,8 @@ function resetPreview() {
   clearPreviewFlags();
   hud.setTotal(tracker?.turnTotals.get(getTurnKey(game.combat))?.total ?? 0, false);
 }
-const api = { triggerPreview, simulateDamage, resetPreview, endMyTurn: () => advanceTurn(getTurnKey(game.combat)),
+const api = { openCutInConfig, previewCutIn: draft => hud?.showCutIn(draft, { preview: true }),
+  hideCutIn: () => hud?.hideCutIn(), triggerPreview, simulateDamage, resetPreview, endMyTurn: () => advanceTurn(getTurnKey(game.combat)),
   openStudio: () => new LimbusStudioApp().render({ force: true }), getConfig, refresh };
 Hooks.once("init", () => {
   registerSettings(LimbusStudioApp, api.endMyTurn);
@@ -153,8 +209,10 @@ Hooks.once("ready", () => {
   });
   Hooks.on("combatTurnChange", combat => handleTurnStart(combat, true));
   Hooks.on("deleteCombat", combat => {
+    for (const key of triggeredCutInTurns) if (key.startsWith(combat.id + ":")) triggeredCutInTurns.delete(key);
     if (lastTurnKey && !lastTurnKey.startsWith(combat.id + ":") && game.combat?.id !== combat.id) return;
     clearPreviewFlags();
+    hud.hideCutIn();
     const remaining = game.combat?.id === combat.id ? null : game.combat;
     lastTurnKey = getTurnKey(remaining);
     hud.onTurnKeyChanged(remaining);
@@ -174,9 +232,19 @@ Hooks.once("ready", () => {
     vfx.attach(); vfx.syncCombat(game.combat, getConfig());
     if (game.combat?.started) centerCameraOnCombatant(game.combat, getConfig());
   });
-  Hooks.on("canvasTearDown", () => vfx.destroy());
+  Hooks.on("canvasTearDown", () => { hud.hideCutIn(); vfx.destroy(); });
+  Hooks.on("updateToken", (token, changes) => {
+    if (token.id === game.combat?.combatant?.tokenId && "hidden" in changes) hud.refresh();
+  });
+  Hooks.on("midi-qol.AttackRollComplete", onMidiCutIn);
+  Hooks.on("midi-qol.RollComplete", onMidiCutIn);
+  Hooks.on("dnd5e.postUseActivity", onSpellUse);
+  Hooks.on("dnd5e.useItem", onSpellUse);
   Hooks.on("createChatMessage", message => {
     const rollType = message.flags?.dnd5e?.roll?.type;
+    if ((isSpellCastMessage(message) || rollType === "damage") &&
+        isActorMatchingActive(game.combat, message.speaker?.actor, message.speaker?.token))
+      maybeTriggerTurnCutIn(game.combat, { broadcast: isPrimaryGM() });
     if (["save", "ability", "skill", "tool", "initiative", "death", "hitDie"].includes(rollType)) return;
     const dnd5e = message.flags?.dnd5e;
     const isItemUse = Boolean(dnd5e?.item || dnd5e?.activity);

@@ -88,7 +88,37 @@
       "soundVolume": {
         "Name": "音量",
         "Hint": "设置音量。"
+      },
+      "cutInEnabled": {
+        "Name": "攻击特写",
+        "Hint": "在本客户端显示当前回合角色的攻击特写。"
+      },
+      "cutInDuration": {
+        "Name": "特写停留时间（毫秒）",
+        "Hint": "特写退场前的停留时间，范围为 800 至 5000 毫秒。"
       }
+    },
+    "CutIn": {
+      "Title": "攻击特写",
+      "SheetButton": "配置攻击特写",
+      "Enabled": "启用此角色的特写",
+      "Drop": "拖入图片 · 拖动平移 · 滚轮缩放",
+      "Path": "图片路径",
+      "Browse": "浏览",
+      "Clear": "清空",
+      "OffsetX": "水平偏移",
+      "OffsetY": "垂直偏移",
+      "Scale": "缩放",
+      "Flip": "水平翻转",
+      "Color": "外框辉光颜色",
+      "Save": "保存",
+      "Preview": "预览",
+      "Reset": "重置变换",
+      "Close": "关闭",
+      "Saved": "攻击特写已保存。",
+      "InvalidImage": "请选择有效的图片文件。",
+      "ImageTooLarge": "图片过大，请缩小图片或从服务器浏览选择。",
+      "NoActor": "请选择有权限的指示物或分配角色。"
     }
   }
 }

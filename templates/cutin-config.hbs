@@ -1,0 +1,33 @@
+<section class="limbus-cutin-editor">
+  <header><strong>{{actorName}}</strong>
+    <label><input type="checkbox" name="enabled">{{localize "LIMBUS.CutIn.Enabled"}}</label>
+  </header>
+  <div class="limbus-cutin-dropzone">
+    <div class="limbus-cutin">{{{frame}}}</div>
+    <small>{{localize "LIMBUS.CutIn.Drop"}}</small>
+  </div>
+  <div class="limbus-cutin-editor-path">
+    <input type="text" name="img" aria-label="{{localize "LIMBUS.CutIn.Path"}}" placeholder="{{localize "LIMBUS.CutIn.Path"}}">
+    <button type="button" data-command="browse">{{localize "LIMBUS.CutIn.Browse"}}</button>
+    <button type="button" data-command="clear">{{localize "LIMBUS.CutIn.Clear"}}</button>
+  </div>
+  {{#each sliders}}
+    <label class="limbus-cutin-editor-range">{{label}}
+      <input type="range" name="{{key}}" min="{{min}}" max="{{max}}" step="{{step}}">
+      <output data-key="{{key}}"></output>
+    </label>
+  {{/each}}
+  <label><input type="checkbox" name="flipX">{{localize "LIMBUS.CutIn.Flip"}}</label>
+  <div class="limbus-cutin-editor-colors">
+    <label>{{localize "LIMBUS.CutIn.Color"}} <input type="color" name="borderColor"></label>
+    {{#each presets}}
+      <button type="button" data-color="{{this}}" style="background:{{this}}" aria-label="{{this}}" title="{{this}}"></button>
+    {{/each}}
+  </div>
+  <footer>
+    <button type="button" data-command="save">{{localize "LIMBUS.CutIn.Save"}}</button>
+    <button type="button" data-command="preview">{{localize "LIMBUS.CutIn.Preview"}}</button>
+    <button type="button" data-command="reset">{{localize "LIMBUS.CutIn.Reset"}}</button>
+    <button type="button" data-command="close">{{localize "LIMBUS.CutIn.Close"}}</button>
+  </footer>
+</section>

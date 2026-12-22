@@ -3,7 +3,7 @@ import { MODULE_ID } from "./constants.mjs";
 export const DEFAULTS = Object.freeze({
   cameraCenterEnabled: true, cameraVisibilityRule: "notHidden", cameraDuration: 550,
   damageTargetFilter: "nonSelf", gmEndTurnMode: "allTurns",
-  enabled: true, bannerEnabled: true, bannerPosition: "top-left", showBannerAtZero: true,
+  enabled: true, cutInEnabled: true, cutInDuration: 2200, bannerEnabled: true, bannerPosition: "top-left", showBannerAtZero: true,
   endTurnControlEnabled: true, canvasVfxEnabled: true, vignetteEnabled: true,
   soundEnabled: true, soundVolume: 0.45
 });
@@ -29,6 +29,7 @@ export function getConfig() {
   }
   config.cameraDuration = Math.max(200, Math.min(1500, Number(config.cameraDuration) || 550));
   config.soundVolume = Math.max(0, Math.min(1, Number(config.soundVolume) || 0));
+  config.cutInDuration = Math.max(800, Math.min(5000, config.cutInDuration || 2200));
   return config;
 }
 export function registerSettings(StudioClass, onEndTurnHotkey) {
@@ -42,8 +43,9 @@ export function registerSettings(StudioClass, onEndTurnHotkey) {
       name: `LIMBUS.Setting.${key}.Name`, hint: `LIMBUS.Setting.${key}.Hint`,
       scope: WORLD_KEYS.includes(key) ? "world" : "client", config: true,
       type: typeof fallback === "boolean" ? Boolean : typeof fallback === "number" ? Number : String,
-      ...(key === "bannerPosition" ? { onChange: () => game.limbusCombat?.refresh() } : {}),
+      ...(["enabled", "cutInEnabled", "bannerPosition"].includes(key) ? { onChange: () => game.limbusCombat?.refresh() } : {}),
       default: fallback, ...(choices ? { choices } : {}),
+      ...(key === "cutInDuration" ? { range: { min: 800, max: 5000, step: 100 } } : {}),
       ...(key === "cameraDuration" ? { range: { min: 200, max: 1500, step: 50 } } : {}),
       ...(key === "soundVolume" ? { range: { min: 0, max: 1, step: 0.05 } } : {})
     });

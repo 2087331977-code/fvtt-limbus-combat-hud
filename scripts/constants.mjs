@@ -20,3 +20,45 @@ export function isPrimaryGM() {
   return game.user.id === ids[0];
 }
 export const reducedMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+
+
+export const CUTIN_DEFAULTS = Object.freeze({
+  enabled: true, img: "", offsetX: 0, offsetY: 0, scale: 1, flipX: false, borderColor: "#e85a1c"
+});
+export const CUTIN_PRESETS = Object.freeze([
+  "#e85a1c", "#d96b27", "#e6b83a", "#6ba836", "#3578c9", "#2a4fa8", "#8a4bc4", "#d8a94f"
+]);
+
+export function normalizeCutInConfig(raw) {
+  if (!raw || typeof raw !== "object") raw = {};
+  function bounded(value, min, max, digits, fallback) {
+    if (typeof value === "string" && value.trim()) value = Number(value);
+    return Number.isFinite(value) ? Number(Math.max(min, Math.min(max, value)).toFixed(digits)) : fallback;
+  }
+  const color = typeof raw.borderColor === "string" ? raw.borderColor.trim() : "";
+  return {
+    enabled: raw.enabled === undefined ? true : Boolean(raw.enabled),
+    img: typeof raw.img === "string" ? raw.img.trim() : "",
+    offsetX: bounded(raw.offsetX, -100, 100, 1, 0),
+    offsetY: bounded(raw.offsetY, -100, 100, 1, 0),
+    scale: bounded(raw.scale, 0.4, 3, 2, 1),
+    flipX: Boolean(raw.flipX),
+    borderColor: /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : CUTIN_DEFAULTS.borderColor
+  };
+}
+
+export function resolveActorCutIn(actor, fallbackActorId) {
+  const read = doc => doc?.getFlag?.(MODULE_ID, "cutIn") ?? doc?.flags?.[MODULE_ID]?.cutIn;
+  let raw = read(actor);
+  const id = fallbackActorId ?? actor?.id;
+  if (id && raw?.enabled !== false && !normalizeCutInConfig(raw).img)
+    raw = read(globalThis.game?.actors?.get?.(id));
+  const cfg = normalizeCutInConfig(raw);
+  return cfg.enabled && cfg.img ? cfg : null;
+}
+
+export function isSpellCastMessage(message) {
+  const flags = message?.flags, dnd5e = flags?.dnd5e;
+  return dnd5e?.item?.type === "spell" || dnd5e?.roll?.type === "spell" ||
+    dnd5e?.use?.item?.type === "spell" || flags?.["midi-qol"]?.itemType === "spell";
+}
